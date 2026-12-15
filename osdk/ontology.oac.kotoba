@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-som
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.sommarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-som")
+  (:iri-base "https://itonami.cloud/ns/som-market-entry-compliance#")
+
+  (class :som-market-entry-compliance/RegisteredEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/entityId)
+    (:required [:som-market-entry-compliance/entityId :som-market-entry-compliance/legalName :som-market-entry-compliance/registrationNumber :som-market-entry-compliance/entityType :som-market-entry-compliance/incorporationDate :som-market-entry-compliance/activeStatus])
+    (:invariant "A BeneficialOwner record must have ownershipPercentage > 10.0 or controlType indicating effective control; records at or below 10% must not")
+    (:meaning "Invariant enforcing the >10% ownership-or-control definition from the MoCI Beneficial Ownership Registration Regulation (July 2024)."))
+
+  (class :som-market-entry-compliance/BeneficialOwner
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/beneficialOwnerId)
+    (:required [:som-market-entry-compliance/beneficialOwnerId :som-market-entry-compliance/ownerName :som-market-entry-compliance/ownershipPercentage :som-market-entry-compliance/controlType :som-market-entry-compliance/disclosureDeadline :som-market-entry-compliance/disclosureFiled :som-market-entry-compliance/entityId])
+    (:invariant "If disclosureFiled is false, the current timestamp must be before disclosureDeadline; if disclosureFiled is true, the filing timestamp must")
+    (:meaning "Invariant enforcing the 30-working-day Registrar-disclosure deadline for beneficial owners."))
+
+  (class :som-market-entry-compliance/ProcurementEligibility
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/eligibilityId)
+    (:required [:som-market-entry-compliance/eligibilityId :som-market-entry-compliance/eligibleEntityId :som-market-entry-compliance/eligibilityStatus :som-market-entry-compliance/determinationDate :som-market-entry-compliance/procurementCategory :som-market-entry-compliance/validUntil :som-market-entry-compliance/entityId])
+    (:invariant "A ProcurementEligibility record with eligibilityStatus ELIGIBLE must reference a RegisteredEntity where activeStatus is true and incorporati")
+    (:meaning "Invariant ensuring that only entities with valid registration under Companies Law No. 18 may participate in procurement."))
+
+  (class :som-market-entry-compliance/StatutoryComplianceCheck
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/checkId)
+    (:required [:som-market-entry-compliance/checkId :som-market-entry-compliance/checkType :som-market-entry-compliance/regulatoryBasis :som-market-entry-compliance/checkTimestamp :som-market-entry-compliance/complianceResult :som-market-entry-compliance/thresholdTriggered :som-market-entry-compliance/entityId])
+    (:invariant "For any RegisteredEntity, the set of MarketEntryPhase records linked via entityHasMarketEntryPhase must form a contiguous sequence from phas")
+    (:meaning "Invariant maintaining the sequential integrity of market-entry phases as defined in phase.cljk."))
+
+  (class :som-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/phaseId)
+    (:required [:som-market-entry-compliance/phaseId :som-market-entry-compliance/phaseName :som-market-entry-compliance/phaseOrder :som-market-entry-compliance/phaseStartedAt :som-market-entry-compliance/phaseCompletedAt :som-market-entry-compliance/phaseActive :som-market-entry-compliance/entityId])
+    (:invariant "A StatutoryComplianceCheck with complianceResult COMPLIANT must reference at least one StatutoryFact where factVerified is true and factEffe")
+    (:meaning "Invariant ensuring compliance checks reference only current statutory facts."))
+
+  (class :som-market-entry-compliance/StatutoryFact
+    (:extends [:kotoba/Resource])
+    (:implements [:som-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :som-market-entry-compliance/factId)
+    (:required [:som-market-entry-compliance/factId :som-market-entry-compliance/factSource :som-market-entry-compliance/factContent :som-market-entry-compliance/factEffectiveDate :som-market-entry-compliance/factVerified :som-market-entry-compliance/factVersion :som-market-entry-compliance/checkId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A governed fact derived from statute or regulation, cataloged in statute/facts.cljk and validated against the Companies Law and MoCI regulations."))
+
+  (relation :som-market-entry-compliance/entityHasBeneficialOwner
+    (:from :som-market-entry-compliance/RegisteredEntity)
+    (:to :som-market-entry-compliance/BeneficialOwner)
+    (:foreign-key :som-market-entry-compliance/entityId))
+
+  (relation :som-market-entry-compliance/entityHasProcurementEligibility
+    (:from :som-market-entry-compliance/RegisteredEntity)
+    (:to :som-market-entry-compliance/ProcurementEligibility)
+    (:foreign-key :som-market-entry-compliance/entityId))
+
+  (relation :som-market-entry-compliance/entityHasComplianceCheck
+    (:from :som-market-entry-compliance/RegisteredEntity)
+    (:to :som-market-entry-compliance/StatutoryComplianceCheck)
+    (:foreign-key :som-market-entry-compliance/entityId))
+
+  (relation :som-market-entry-compliance/complianceCheckBasedOnFact
+    (:from :som-market-entry-compliance/StatutoryComplianceCheck)
+    (:to :som-market-entry-compliance/StatutoryFact)
+    (:foreign-key :som-market-entry-compliance/checkId))
+
+  (relation :som-market-entry-compliance/entityHasMarketEntryPhase
+    (:from :som-market-entry-compliance/RegisteredEntity)
+    (:to :som-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :som-market-entry-compliance/entityId))
+
+  (action :som-market-entry-compliance/register-new-entity
+    (:target :som-market-entry-compliance/RegisteredEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new RegisteredEntity record in the Registrar of Companies system under Companies Law No. 18 (2019), validating registration number format and incorporation date."))
+
+  (action :som-market-entry-compliance/file-beneficial-owner-disclosure
+    (:target :som-market-entry-compliance/BeneficialOwner)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a beneficial owner disclosure with the Registrar, enforcing the 30-working-day deadline from the July 2024 Beneficial Ownership Registration Regulation and validating the >"))
+
+  (action :som-market-entry-compliance/determine-procurement-eligibility
+    (:target :som-market-entry-compliance/ProcurementEligibility)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Issues or updates a procurement eligibility determination for a registered entity, cross-referencing compliance checks and statutory facts."))
+
+  (action :som-market-entry-compliance/execute-compliance-check
+    (:target :som-market-entry-compliance/StatutoryComplianceCheck)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Runs a governed compliance check against the statutory basis, computing threshold-triggered conditions such as beneficial ownership percentage or registration timeliness."))
+
+  (action :som-market-entry-compliance/advance-market-entry-phase
+    (:target :som-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a registered entity to the next market-entry phase, validating that all prerequisite phases are completed and recording the phase transition timestamp."))
+
+)
